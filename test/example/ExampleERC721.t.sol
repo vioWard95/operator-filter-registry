@@ -2,15 +2,21 @@
 pragma solidity ^0.8.13;
 
 import {ExampleERC721} from "../../src/example/ExampleERC721.sol";
-import {DefaultOperatorFilterer} from "../../src/DefaultOperatorFilterer.sol";
-import {OperatorFilterer} from "../../src/OperatorFilterer.sol";
+import {DefaultOperatorFilterer721} from "../../src/example/DefaultOperatorFilterer721.sol";
+import {OperatorFilterer721} from "../../src/example/OperatorFilterer721.sol";
 import {Ownable} from "openzeppelin-contracts/access/Ownable.sol";
 import {Test} from "forge-std/Test.sol";
 import {OperatorFilterRegistry, OperatorFilterRegistryErrorsAndEvents} from "../../src/OperatorFilterRegistry.sol";
 import {BaseRegistryTest} from "../BaseRegistryTest.sol";
 
+contract TestableExampleERC721 is ExampleERC721 {
+    function mint(address to, uint256 tokenId) external {
+        _mint(to, tokenId);
+    }
+}
+
 contract ExampleERC721Test is BaseRegistryTest {
-    ExampleERC721 example;
+    TestableExampleERC721 example;
     address filteredAddress;
 
     address constant DEFAULT_SUBSCRIPTION = address(0x3cc6CddA760b79bAfa08dF41ECFA224f810dCeB6);
@@ -23,9 +29,9 @@ contract ExampleERC721Test is BaseRegistryTest {
 
         filteredAddress = makeAddr("filtered address");
         registry.updateOperator(address(DEFAULT_SUBSCRIPTION), filteredAddress, true);
-
-        example = new ExampleERC721();
         vm.stopPrank();
+
+        example = new TestableExampleERC721();
     }
 
     function testFilter() public {
@@ -36,5 +42,45 @@ contract ExampleERC721Test is BaseRegistryTest {
         example.safeTransferFrom(makeAddr("from"), makeAddr("to"), 1);
         vm.expectRevert(abi.encodeWithSelector(AddressFiltered.selector, filteredAddress));
         example.safeTransferFrom(makeAddr("from"), makeAddr("to"), 1, "");
+    }
+
+    function testOwnersNotExcluded() public {
+        address alice = address(0xA11CE);
+        example.mint(alice, 1);
+
+        vm.prank(DEFAULT_SUBSCRIPTION);
+        registry.updateOperator(address(DEFAULT_SUBSCRIPTION), alice, true);
+
+        vm.prank(alice);
+        example.transferFrom(alice, makeAddr("to"), 1);
+    }
+
+    function testOwnersNotExcludedSafeTransfer() public {
+        address alice = address(0xA11CE);
+        example.mint(alice, 1);
+        example.mint(alice, 2);
+
+        vm.prank(DEFAULT_SUBSCRIPTION);
+        registry.updateOperator(address(DEFAULT_SUBSCRIPTION), alice, true);
+
+        vm.startPrank(alice);
+        example.safeTransferFrom(alice, makeAddr("to"), 1);
+        example.safeTransferFrom(alice, makeAddr("to"), 2, "");
+    }
+
+    function testExclusionExceptionDoesNotApplyToOperators() public {
+        address alice = address(0xA11CE);
+        address bob = address(0xB0B);
+        example.mint(bob, 1);
+
+        vm.prank(DEFAULT_SUBSCRIPTION);
+        registry.updateOperator(address(DEFAULT_SUBSCRIPTION), alice, true);
+
+        vm.prank(bob);
+        example.setApprovalForAll(alice, true);
+
+        vm.startPrank(alice);
+        vm.expectRevert(abi.encodeWithSelector(AddressFiltered.selector, alice));
+        example.transferFrom(bob, makeAddr("to"), 1);
     }
 }
