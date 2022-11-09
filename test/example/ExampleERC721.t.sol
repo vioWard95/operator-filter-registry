@@ -2,11 +2,6 @@
 pragma solidity ^0.8.13;
 
 import {ExampleERC721} from "../../src/example/ExampleERC721.sol";
-import {DefaultOperatorFilterer721} from "../../src/example/DefaultOperatorFilterer721.sol";
-import {OperatorFilterer721} from "../../src/example/OperatorFilterer721.sol";
-import {Ownable} from "openzeppelin-contracts/access/Ownable.sol";
-import {Test} from "forge-std/Test.sol";
-import {OperatorFilterRegistry, OperatorFilterRegistryErrorsAndEvents} from "../../src/OperatorFilterRegistry.sol";
 import {BaseRegistryTest} from "../BaseRegistryTest.sol";
 
 contract TestableExampleERC721 is ExampleERC721 {
