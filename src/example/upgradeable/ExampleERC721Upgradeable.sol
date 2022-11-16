@@ -46,8 +46,4 @@ abstract contract ExampleERC721Upgradeable is
     {
         super.safeTransferFrom(from, to, tokenId, data);
     }
-
-    function tokenURI(uint256) public pure override returns (string memory) {
-        return "";
-    }
 }
